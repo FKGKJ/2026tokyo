@@ -45,7 +45,7 @@
         🗓️ 每日行程
       </button>
       <button type="button" class="tab-btn" data-tab="merch" role="tab" aria-selected="false">
-        🛍️ 物販預算
+        🛍️ 必買物品
       </button>
       <button type="button" class="tab-btn" data-tab="packing" role="tab" aria-selected="false">
         🧳 打包清單
@@ -78,37 +78,76 @@
         <div id="days-container" class="days-container"></div>
       </section>
 
-      <!-- 2. Saucy Dog 物販預算 -->
+      <!-- 2. 必買物品（物販購買 ＋ 其他物品） -->
       <section id="panel-merch" class="tab-panel" role="tabpanel" hidden>
-        <div class="glass-card merch-summary-card">
-          <div class="section-head-row">
-            <div>
-              <h2 class="section-heading">🎸 Saucy Dog 先行物販＆預算試算</h2>
-              <p class="section-desc">12/16 (三) 14:00 開賣（預計 13:30 排隊）｜順序：先排一般周邊 ➔ 後排扭蛋</p>
+        <div class="shop-section">
+          <div class="glass-card merch-summary-card">
+            <div class="section-head-row">
+              <div>
+                <h2 class="section-heading">🎸 物販購買（Saucy Dog）</h2>
+                <p class="section-desc">12/16 (三) 14:00 開賣（預計 13:30 排隊）｜順序：先排一般周邊 ➔ 後排扭蛋</p>
+              </div>
+              <div class="section-head-actions">
+                <button type="button" id="add-merch-btn" class="action-btn is-primary">＋ 新增物品</button>
+                <button type="button" id="reset-merch-btn" class="ghost-btn">重設勾選</button>
+              </div>
             </div>
-            <button type="button" id="reset-merch-btn" class="ghost-btn">重設勾選</button>
+
+            <div class="budget-stats">
+              <div class="stat-box">
+                <span class="stat-label">預計購買總額</span>
+                <strong id="merch-planned-total" class="stat-value">¥0</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">已入手金額</span>
+                <strong id="merch-bought-total" class="stat-value stat-accent">¥0</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">已購品項</span>
+                <strong id="merch-bought-count" class="stat-value">0 / 0</strong>
+              </div>
+            </div>
+            <p class="inline-tip">
+              💡 <strong>現場提醒：</strong>扭蛋機只收 <strong>¥500 硬幣</strong>，記得在 12/15 晚上或 12/16 早上多留幾枚；一般物販刷卡／電子支付／現金不可混刷，若電波不穩改只收現金。
+            </p>
+            <div id="add-merch-form-slot"></div>
           </div>
 
-          <div class="budget-stats">
-            <div class="stat-box">
-              <span class="stat-label">預計購買總額</span>
-              <strong id="merch-planned-total" class="stat-value">¥0</strong>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">已入手金額</span>
-              <strong id="merch-bought-total" class="stat-value stat-accent">¥0</strong>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">已購品項</span>
-              <strong id="merch-bought-count" class="stat-value">0 / 0</strong>
-            </div>
-          </div>
-          <p class="inline-tip">
-            💡 <strong>現場提醒：</strong>扭蛋機只收 <strong>¥500 硬幣</strong>，記得在 12/15 晚上或 12/16 早上多留幾枚；一般物販刷卡／電子支付／現金不可混刷，若電波不穩改只收現金。
-          </p>
+          <div id="merch-list-container" class="merch-list-container"></div>
         </div>
 
-        <div id="merch-list-container" class="merch-list-container"></div>
+        <div class="shop-section shop-section-other">
+          <div class="glass-card merch-summary-card">
+            <div class="section-head-row">
+              <div>
+                <h2 class="section-heading">🛍️ 其他物品</h2>
+                <p class="section-desc">電器、藥妝與其他必買戰利品（與上方物販分開計算預算，可隨時新增或編輯備註與價格）</p>
+              </div>
+              <div class="section-head-actions">
+                <button type="button" id="add-other-btn" class="action-btn is-primary">＋ 新增物品</button>
+                <button type="button" id="reset-other-btn" class="ghost-btn">重設勾選</button>
+              </div>
+            </div>
+
+            <div class="budget-stats">
+              <div class="stat-box">
+                <span class="stat-label">預計購買總額</span>
+                <strong id="other-planned-total" class="stat-value">¥0</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">已入手金額</span>
+                <strong id="other-bought-total" class="stat-value stat-accent">¥0</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">已購品項</span>
+                <strong id="other-bought-count" class="stat-value">0 / 0</strong>
+              </div>
+            </div>
+            <div id="add-other-form-slot"></div>
+          </div>
+
+          <div id="other-list-container" class="merch-list-container"></div>
+        </div>
       </section>
 
       <!-- 3. 打包清單 -->

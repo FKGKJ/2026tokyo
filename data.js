@@ -495,6 +495,18 @@ window.TRIP_DATA = {
     },
   ],
 
+  otherItems: [
+    {
+      id: "ax_hx130bk",
+      name: "めめホット ブラック AX-HX130BK",
+      price: 4740,
+      note: "熱敷眼罩｜預計於澀谷或池袋 Bic Camera 購買（價格可依現場微調）",
+      link: "https://www.biccamera.com/bc/item/13831567/",
+      linkLabel: "🔗 Bic Camera 商品頁",
+      defaultWanted: true,
+    },
+  ],
+
   packing: [
     {
       id: "wear_on_plane",

@@ -7,6 +7,9 @@
     day: "tokyo2026_active_day",
     packing: "tokyo2026_packing_v1",
     merch: "tokyo2026_merch_v1",
+    otherItems: "tokyo2026_other_items_v1",
+    shopCustom: "tokyo2026_shop_custom_v1",
+    shopOverrides: "tokyo2026_shop_overrides_v1",
     meals: "tokyo2026_meals_v1",
     notes: "tokyo2026_notes_v1",
   };
@@ -405,13 +408,90 @@
   });
 
   // =========================================================================
-  // 3. Saucy Dog Merch & Budget Calculator
+  // 3. Must-Buy Shopping Sections (物販購買 & 其他物品, independent budgets)
   // =========================================================================
-  function getDefaultMerchState() {
+  function sanitizeUrl(raw) {
+    const trimmed = typeof raw === "string" ? raw.trim() : "";
+    if (!trimmed) return "";
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) && /^[^\s]+\.[^\s]+/.test(trimmed)) {
+      return `https://${trimmed}`;
+    }
+    return "";
+  }
+
+  function parsePriceInput(raw) {
+    const num = Number(String(raw ?? "").trim());
+    if (!Number.isFinite(num) || num < 0) return 0;
+    return Math.round(num);
+  }
+
+  const rawCustomShop = loadJson(STORAGE_KEYS.shopCustom, {});
+  const customShopItems = {
+    merch: Array.isArray(rawCustomShop && rawCustomShop.merch) ? rawCustomShop.merch : [],
+    other: Array.isArray(rawCustomShop && rawCustomShop.other) ? rawCustomShop.other : [],
+  };
+  let shopOverrides = loadJson(STORAGE_KEYS.shopOverrides, {});
+  if (!shopOverrides || typeof shopOverrides !== "object" || Array.isArray(shopOverrides)) {
+    shopOverrides = {};
+  }
+
+  const SHOP_SECTIONS = {
+    merch: {
+      title: "物販購買",
+      storageKey: STORAGE_KEYS.merch,
+      baseItems: Array.isArray(DATA.merch) ? DATA.merch : [],
+      listEl: document.getElementById("merch-list-container"),
+      plannedEl: document.getElementById("merch-planned-total"),
+      boughtEl: document.getElementById("merch-bought-total"),
+      countEl: document.getElementById("merch-bought-count"),
+      formSlotEl: document.getElementById("add-merch-form-slot"),
+      addBtnEl: document.getElementById("add-merch-btn"),
+      resetBtnEl: document.getElementById("reset-merch-btn"),
+      resetToast: "已重設物販購買勾選",
+      state: {},
+    },
+    other: {
+      title: "其他物品",
+      storageKey: STORAGE_KEYS.otherItems,
+      baseItems: Array.isArray(DATA.otherItems) ? DATA.otherItems : [],
+      listEl: document.getElementById("other-list-container"),
+      plannedEl: document.getElementById("other-planned-total"),
+      boughtEl: document.getElementById("other-bought-total"),
+      countEl: document.getElementById("other-bought-count"),
+      formSlotEl: document.getElementById("add-other-form-slot"),
+      addBtnEl: document.getElementById("add-other-btn"),
+      resetBtnEl: document.getElementById("reset-other-btn"),
+      resetToast: "已重設其他物品勾選",
+      state: {},
+    },
+  };
+
+  function getSectionItems(sectionKey) {
+    const cfg = SHOP_SECTIONS[sectionKey];
+    const builtIns = cfg.baseItems.map((item) => {
+      const ov = shopOverrides[item.id];
+      const hasOverride = Boolean(ov && typeof ov === "object");
+      return Object.assign({}, item, hasOverride ? ov : null, {
+        id: item.id,
+        isCustom: false,
+        hasOverride,
+      });
+    });
+    const customs = customShopItems[sectionKey].map((item) =>
+      Object.assign({}, item, {
+        isCustom: true,
+        hasOverride: false,
+      })
+    );
+    return builtIns.concat(customs);
+  }
+
+  function buildDefaultSectionState(sectionKey) {
     const state = {};
-    DATA.merch.forEach((item) => {
+    getSectionItems(sectionKey).forEach((item) => {
       state[item.id] = {
-        wanted: Boolean(item.defaultWanted),
+        wanted: item.defaultWanted !== undefined ? Boolean(item.defaultWanted) : true,
         bought: false,
         turns: item.isGacha ? item.defaultTurns || 3 : 1,
       };
@@ -419,23 +499,39 @@
     return state;
   }
 
-  let merchState = Object.assign(getDefaultMerchState(), loadJson(STORAGE_KEYS.merch, {}));
+  function ensureShopItemState(sectionKey, item) {
+    const cfg = SHOP_SECTIONS[sectionKey];
+    if (!cfg.state[item.id]) {
+      cfg.state[item.id] = {
+        wanted: item.defaultWanted !== undefined ? Boolean(item.defaultWanted) : true,
+        bought: false,
+        turns: item.isGacha ? item.defaultTurns || 3 : 1,
+      };
+    }
+    return cfg.state[item.id];
+  }
 
-  const merchContainer = document.getElementById("merch-list-container");
-  const merchPlannedEl = document.getElementById("merch-planned-total");
-  const merchBoughtEl = document.getElementById("merch-bought-total");
-  const merchCountEl = document.getElementById("merch-bought-count");
+  Object.keys(SHOP_SECTIONS).forEach((sectionKey) => {
+    const cfg = SHOP_SECTIONS[sectionKey];
+    cfg.state = Object.assign(
+      buildDefaultSectionState(sectionKey),
+      loadJson(cfg.storageKey, {})
+    );
+  });
 
-  function updateMerchTotals() {
+  function updateSectionTotals(sectionKey) {
+    const cfg = SHOP_SECTIONS[sectionKey];
+    const items = getSectionItems(sectionKey);
     let planned = 0;
     let bought = 0;
     let wantedCount = 0;
     let boughtCount = 0;
 
-    DATA.merch.forEach((item) => {
-      const st = merchState[item.id];
+    items.forEach((item) => {
+      const st = ensureShopItemState(sectionKey, item);
       const qty = item.isGacha ? Math.max(0, Number(st.turns) || 0) : 1;
-      const subtotal = item.price * qty;
+      const price = Math.max(0, Number(item.price) || 0);
+      const subtotal = price * qty;
       if (st.wanted) {
         planned += subtotal;
         wantedCount += 1;
@@ -446,32 +542,71 @@
       }
     });
 
-    merchPlannedEl.textContent = `¥${planned.toLocaleString()}`;
-    merchBoughtEl.textContent = `¥${bought.toLocaleString()}`;
-    merchCountEl.textContent = `${boughtCount} / ${wantedCount || DATA.merch.length}`;
+    cfg.plannedEl.textContent = `¥${planned.toLocaleString()}`;
+    cfg.boughtEl.textContent = `¥${bought.toLocaleString()}`;
+    cfg.countEl.textContent = `${boughtCount} / ${wantedCount || items.length}`;
   }
 
-  function renderMerch() {
-    merchContainer.innerHTML = "";
-    DATA.merch.forEach((item) => {
-      const st = merchState[item.id];
+  function createShopField(labelText, inputEl) {
+    const wrap = el("label", "shop-field");
+    wrap.appendChild(el("span", "shop-field-label", labelText));
+    wrap.appendChild(inputEl);
+    return wrap;
+  }
+
+  function renderShoppingSection(sectionKey) {
+    const cfg = SHOP_SECTIONS[sectionKey];
+    const items = getSectionItems(sectionKey);
+    cfg.listEl.innerHTML = "";
+
+    items.forEach((item) => {
+      const st = ensureShopItemState(sectionKey, item);
       const qty = item.isGacha ? Math.max(0, Number(st.turns) || 0) : 1;
-      const subtotal = item.price * qty;
+      const price = Math.max(0, Number(item.price) || 0);
+      const subtotal = price * qty;
 
       const card = el("div", st.bought ? "merch-item-card is-bought" : "merch-item-card");
 
       const top = el("div", "merch-top");
       const titleWrap = el("div", "merch-title-wrap");
-      titleWrap.appendChild(el("div", "merch-name", item.name));
-      titleWrap.appendChild(el("div", "merch-meta", item.note));
+      const nameEl = el("div", "merch-name");
+      if (item.isCustom || item.hasOverride) {
+        nameEl.appendChild(el("span", "edited-badge", "自訂"));
+      }
+      nameEl.appendChild(document.createTextNode(item.name));
+      titleWrap.appendChild(nameEl);
+
+      if (item.note && item.note.trim().length > 0) {
+        titleWrap.appendChild(el("div", "merch-meta", item.note));
+      }
+
+      const safeHref = sanitizeUrl(item.link);
+      if (safeHref) {
+        const linkWrap = el("div", "tl-links");
+        const a = el("a", "action-btn tl-link-btn", item.linkLabel || "🔗 商品連結");
+        a.href = safeHref;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        linkWrap.appendChild(a);
+        titleWrap.appendChild(linkWrap);
+      }
+
+      const rightWrap = el("div", "merch-right");
+      const priceText = item.isGacha
+        ? `¥${price.toLocaleString()}/轉（共 ¥${subtotal.toLocaleString()}）`
+        : price > 0
+        ? `¥${price.toLocaleString()}`
+        : "價格待填";
+      rightWrap.appendChild(el("div", "merch-price", priceText));
+
+      const editBtn = el("button", "meal-edit-btn", "✏️");
+      editBtn.type = "button";
+      editBtn.setAttribute("aria-label", "編輯品項");
+      editBtn.title = "編輯名稱、價格、備註或連結";
+      rightWrap.appendChild(editBtn);
+
       top.appendChild(titleWrap);
-      top.appendChild(
-        el(
-          "div",
-          "merch-price",
-          item.isGacha ? `¥${item.price}/轉（共 ¥${subtotal.toLocaleString()}）` : `¥${item.price.toLocaleString()}`
-        )
-      );
+      top.appendChild(rightWrap);
       card.appendChild(top);
 
       const controls = el("div", "merch-controls");
@@ -482,8 +617,8 @@
       wantCb.checked = Boolean(st.wanted);
       wantCb.addEventListener("change", () => {
         st.wanted = wantCb.checked;
-        saveJson(STORAGE_KEYS.merch, merchState);
-        updateMerchTotals();
+        saveJson(cfg.storageKey, cfg.state);
+        updateSectionTotals(sectionKey);
       });
       wantLabel.appendChild(wantCb);
       wantLabel.appendChild(document.createTextNode("列入預算"));
@@ -496,8 +631,8 @@
       boughtCb.addEventListener("change", () => {
         st.bought = boughtCb.checked;
         if (st.bought) st.wanted = true;
-        saveJson(STORAGE_KEYS.merch, merchState);
-        renderMerch();
+        saveJson(cfg.storageKey, cfg.state);
+        renderShoppingSection(sectionKey);
       });
       boughtLabel.appendChild(boughtCb);
       boughtLabel.appendChild(document.createTextNode("已買到"));
@@ -510,8 +645,8 @@
         minus.setAttribute("aria-label", "減少扭蛋次數");
         minus.addEventListener("click", () => {
           st.turns = Math.max(0, (Number(st.turns) || 0) - 1);
-          saveJson(STORAGE_KEYS.merch, merchState);
-          renderMerch();
+          saveJson(cfg.storageKey, cfg.state);
+          renderShoppingSection(sectionKey);
         });
 
         const valSpan = el("span", "counter-val", `${qty} 轉`);
@@ -521,8 +656,8 @@
         plus.setAttribute("aria-label", "增加扭蛋次數");
         plus.addEventListener("click", () => {
           st.turns = Math.min(30, (Number(st.turns) || 0) + 1);
-          saveJson(STORAGE_KEYS.merch, merchState);
-          renderMerch();
+          saveJson(cfg.storageKey, cfg.state);
+          renderShoppingSection(sectionKey);
         });
 
         counter.appendChild(minus);
@@ -532,17 +667,247 @@
       }
 
       card.appendChild(controls);
-      merchContainer.appendChild(card);
+
+      let editorEl = null;
+      function closeEditor() {
+        if (editorEl) {
+          editorEl.remove();
+          editorEl = null;
+        }
+      }
+
+      editBtn.addEventListener("click", () => {
+        if (editorEl) {
+          closeEditor();
+          return;
+        }
+
+        editorEl = el("div", "meal-editor shop-editor");
+
+        const nameInput = el("input", "meal-input");
+        nameInput.type = "text";
+        nameInput.value = item.name || "";
+        nameInput.placeholder = "輸入品項名稱...";
+
+        const priceInput = el("input", "meal-input");
+        priceInput.type = "number";
+        priceInput.min = "0";
+        priceInput.inputMode = "numeric";
+        priceInput.value = String(price);
+        priceInput.placeholder = "例如 4740";
+
+        const noteInput = el("textarea", "note-input");
+        noteInput.rows = 2;
+        noteInput.value = item.note || "";
+        noteInput.placeholder = "輸入備註（例如購買地點、型號、顏色尺寸...）";
+
+        const linkInput = el("input", "meal-input");
+        linkInput.type = "url";
+        linkInput.value = item.link || "";
+        linkInput.placeholder = "https://...（選填）";
+
+        editorEl.appendChild(createShopField("品項名稱", nameInput));
+        editorEl.appendChild(createShopField("價格 ¥（不確定可填 0）", priceInput));
+        editorEl.appendChild(createShopField("備註", noteInput));
+        editorEl.appendChild(createShopField("商品連結（選填）", linkInput));
+
+        const actions = el("div", "meal-editor-actions");
+        const saveBtn = el("button", "action-btn is-primary", "儲存");
+        saveBtn.type = "button";
+        const cancelBtn = el("button", "action-btn", "取消");
+        cancelBtn.type = "button";
+
+        saveBtn.addEventListener("click", () => {
+          const nextName = nameInput.value.trim();
+          if (!nextName) {
+            showToast("請輸入品項名稱");
+            nameInput.focus();
+            return;
+          }
+          const rawLink = linkInput.value.trim();
+          const nextLink = sanitizeUrl(rawLink);
+          if (rawLink && !nextLink) {
+            showToast("連結格式不正確，請輸入 http(s):// 開頭網址");
+            linkInput.focus();
+            return;
+          }
+          const nextPrice = parsePriceInput(priceInput.value);
+          const nextNote = noteInput.value.trim();
+
+          if (item.isCustom) {
+            const idx = customShopItems[sectionKey].findIndex((c) => c.id === item.id);
+            if (idx !== -1) {
+              customShopItems[sectionKey][idx] = Object.assign(
+                {},
+                customShopItems[sectionKey][idx],
+                {
+                  name: nextName,
+                  price: nextPrice,
+                  note: nextNote,
+                  link: nextLink,
+                }
+              );
+              saveJson(STORAGE_KEYS.shopCustom, customShopItems);
+            }
+          } else {
+            shopOverrides[item.id] = {
+              name: nextName,
+              price: nextPrice,
+              note: nextNote,
+              link: nextLink,
+            };
+            saveJson(STORAGE_KEYS.shopOverrides, shopOverrides);
+          }
+
+          renderShoppingSection(sectionKey);
+          showToast("已儲存品項變更！");
+        });
+
+        cancelBtn.addEventListener("click", closeEditor);
+        actions.appendChild(saveBtn);
+        actions.appendChild(cancelBtn);
+
+        if (!item.isCustom && item.hasOverride) {
+          const resetItemBtn = el("button", "ghost-btn", "還原預設");
+          resetItemBtn.type = "button";
+          resetItemBtn.addEventListener("click", () => {
+            delete shopOverrides[item.id];
+            saveJson(STORAGE_KEYS.shopOverrides, shopOverrides);
+            renderShoppingSection(sectionKey);
+            showToast("已還原預設內容");
+          });
+          actions.appendChild(resetItemBtn);
+        }
+
+        if (item.isCustom) {
+          const deleteBtn = el("button", "ghost-btn is-danger", "🗑️ 刪除");
+          deleteBtn.type = "button";
+          deleteBtn.addEventListener("click", () => {
+            customShopItems[sectionKey] = customShopItems[sectionKey].filter(
+              (c) => c.id !== item.id
+            );
+            delete cfg.state[item.id];
+            saveJson(STORAGE_KEYS.shopCustom, customShopItems);
+            saveJson(cfg.storageKey, cfg.state);
+            renderShoppingSection(sectionKey);
+            showToast("已刪除自訂品項");
+          });
+          actions.appendChild(deleteBtn);
+        }
+
+        editorEl.appendChild(actions);
+        card.appendChild(editorEl);
+        nameInput.focus();
+      });
+
+      cfg.listEl.appendChild(card);
     });
 
-    updateMerchTotals();
+    updateSectionTotals(sectionKey);
   }
 
-  document.getElementById("reset-merch-btn").addEventListener("click", () => {
-    merchState = getDefaultMerchState();
-    saveJson(STORAGE_KEYS.merch, merchState);
-    renderMerch();
-    showToast("已重設 Saucy Dog 物販清單");
+  function toggleAddForm(sectionKey) {
+    const cfg = SHOP_SECTIONS[sectionKey];
+    const slot = cfg.formSlotEl;
+    if (!slot) return;
+
+    if (slot.childElementCount > 0) {
+      slot.innerHTML = "";
+      return;
+    }
+
+    const form = el("form", "shop-add-form");
+    form.appendChild(el("p", "shop-form-title", `＋ 新增「${cfg.title}」品項`));
+
+    const nameInput = el("input", "meal-input");
+    nameInput.type = "text";
+    nameInput.placeholder = "輸入必買物品名稱...";
+
+    const priceInput = el("input", "meal-input");
+    priceInput.type = "number";
+    priceInput.min = "0";
+    priceInput.inputMode = "numeric";
+    priceInput.placeholder = "例如 3500，不填則顯示價格待填";
+
+    const noteInput = el("textarea", "note-input");
+    noteInput.rows = 2;
+    noteInput.placeholder = "例如 購買地點、型號、顏色尺寸...";
+
+    const linkInput = el("input", "meal-input");
+    linkInput.type = "url";
+    linkInput.placeholder = "https://...（選填）";
+
+    form.appendChild(createShopField("品項名稱（必填）", nameInput));
+    form.appendChild(createShopField("預計價格 ¥（選填）", priceInput));
+    form.appendChild(createShopField("備註（選填）", noteInput));
+    form.appendChild(createShopField("商品連結（選填）", linkInput));
+
+    const actions = el("div", "meal-editor-actions");
+    const submitBtn = el("button", "action-btn is-primary", "加入清單");
+    submitBtn.type = "submit";
+    const cancelBtn = el("button", "action-btn", "取消");
+    cancelBtn.type = "button";
+    cancelBtn.addEventListener("click", () => {
+      slot.innerHTML = "";
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = nameInput.value.trim();
+      if (!name) {
+        showToast("請輸入品項名稱");
+        nameInput.focus();
+        return;
+      }
+      const rawLink = linkInput.value.trim();
+      const safeLink = sanitizeUrl(rawLink);
+      if (rawLink && !safeLink) {
+        showToast("連結格式不正確，請輸入 http(s):// 開頭網址");
+        linkInput.focus();
+        return;
+      }
+
+      const id = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const newItem = {
+        id,
+        name,
+        price: parsePriceInput(priceInput.value),
+        note: noteInput.value.trim(),
+        link: safeLink,
+        defaultWanted: true,
+      };
+
+      customShopItems[sectionKey].push(newItem);
+      cfg.state[id] = { wanted: true, bought: false, turns: 1 };
+      saveJson(STORAGE_KEYS.shopCustom, customShopItems);
+      saveJson(cfg.storageKey, cfg.state);
+
+      slot.innerHTML = "";
+      renderShoppingSection(sectionKey);
+      showToast("已新增必買物品！");
+    });
+
+    actions.appendChild(submitBtn);
+    actions.appendChild(cancelBtn);
+    form.appendChild(actions);
+
+    slot.appendChild(form);
+    nameInput.focus();
+  }
+
+  Object.keys(SHOP_SECTIONS).forEach((sectionKey) => {
+    const cfg = SHOP_SECTIONS[sectionKey];
+    if (cfg.addBtnEl) {
+      cfg.addBtnEl.addEventListener("click", () => toggleAddForm(sectionKey));
+    }
+    if (cfg.resetBtnEl) {
+      cfg.resetBtnEl.addEventListener("click", () => {
+        cfg.state = buildDefaultSectionState(sectionKey);
+        saveJson(cfg.storageKey, cfg.state);
+        renderShoppingSection(sectionKey);
+        showToast(cfg.resetToast);
+      });
+    }
   });
 
   // =========================================================================
@@ -687,7 +1052,8 @@
   // Init
   // =========================================================================
   renderDays(loadJson(STORAGE_KEYS.day, "all"));
-  renderMerch();
+  renderShoppingSection("merch");
+  renderShoppingSection("other");
   renderPacking();
   renderQuickInfo();
   setActiveTab(loadJson(STORAGE_KEYS.tab, "itinerary"));

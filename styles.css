@@ -816,6 +816,70 @@ strong {
   margin-top: 12px;
 }
 
+.shop-section + .shop-section {
+  margin-top: 22px;
+}
+
+.section-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.merch-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.shop-add-form {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(127, 107, 214, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shop-form-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--lavender-600);
+}
+
+.shop-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.shop-field-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-700);
+}
+
+.shop-editor {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.4);
+}
+
+.ghost-btn.is-danger {
+  color: #b91c1c;
+  border-color: rgba(185, 28, 28, 0.3);
+}
+
+.ghost-btn.is-danger:hover {
+  background: #fef2f2;
+}
+
 .merch-item-card {
   background: var(--glass-bg);
   backdrop-filter: blur(10px);
