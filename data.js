@@ -100,6 +100,12 @@ window.TRIP_DATA = {
           time: "12:00–12:40",
           title: "K-BOOKS 秋葉原本館 ➔ namco 秋葉原店",
           detail: "ラジオ会館 3F 找 PJ7 娃娃，沒有再去旁邊 namco 秋葉原店現場夾。",
+          links: [
+            {
+              label: "🔗 K-BOOKS 最新入荷 X（@kb_akb_live_v）",
+              href: "https://x.com/kb_akb_live_v",
+            },
+          ],
         },
         {
           time: "12:40–13:30",
