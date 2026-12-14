@@ -308,6 +308,12 @@ window.TRIP_DATA = {
           title: "國立代代木競技場｜閃 (Shiny Colors) Day 1 開場 / 開演",
           detail: "若白天有穿可脫內層，開跳前先收進摺疊袋放椅子下。",
           type: "highlight",
+          links: [
+            {
+              label: "🎟️ 開啟 ASOBI TICKET 電子票",
+              href: "https://asobiticket2.asobistore.jp/",
+            },
+          ],
         },
         {
           time: "晚上",
@@ -365,6 +371,12 @@ window.TRIP_DATA = {
           title: "國立代代木競技場｜閃 (Shiny Colors) Day 2 開場 / 開演",
           detail: "散場比前一天早 1 小時，晚上時間超充裕！",
           type: "highlight",
+          links: [
+            {
+              label: "🎟️ 開啟 ASOBI TICKET 電子票",
+              href: "https://asobiticket2.asobistore.jp/",
+            },
+          ],
         },
         {
           time: "晚上",
@@ -629,6 +641,11 @@ window.TRIP_DATA = {
         "💌 現場訊息箱僅收手寫信／色紙（11:00～開演前），不收花籃與實體禮物；散場可能有規制退場。",
       ],
       actions: [
+        {
+          type: "link",
+          label: "🎟️ ASOBI TICKET 電子票",
+          href: "https://asobiticket2.asobistore.jp/",
+        },
         {
           type: "link",
           label: "📄 閃官方注意事項",

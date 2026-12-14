@@ -153,6 +153,17 @@
       if (item.detail) {
         body.appendChild(el("div", "tl-detail", item.detail));
       }
+      if (item.links && item.links.length) {
+        const linkWrap = el("div", "tl-links");
+        item.links.forEach((lnk) => {
+          const a = el("a", "action-btn is-primary tl-link-btn", lnk.label);
+          a.href = lnk.href;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          linkWrap.appendChild(a);
+        });
+        body.appendChild(linkWrap);
+      }
       row.appendChild(body);
       timeline.appendChild(row);
     });

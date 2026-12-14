@@ -1107,6 +1107,18 @@ strong {
   border-color: transparent;
 }
 
+.tl-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.tl-link-btn {
+  font-size: 0.8rem;
+  padding: 6px 12px;
+}
+
 /* Footer & Toast */
 .app-footer {
   text-align: center;
