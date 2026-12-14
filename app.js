@@ -680,4 +680,10 @@
   renderPacking();
   renderQuickInfo();
   setActiveTab(loadJson(STORAGE_KEYS.tab, "itinerary"));
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
 })();
