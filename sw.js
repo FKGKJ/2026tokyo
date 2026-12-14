@@ -1,4 +1,4 @@
-const CACHE_NAME = "tokyo-solo-trip-v1";
+const CACHE_NAME = "tokyo-solo-trip-v2";
 const ASSETS = [
   "./",
   "./index.html",
