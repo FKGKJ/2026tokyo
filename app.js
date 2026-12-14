@@ -12,10 +12,15 @@
     shopOverrides: "tokyo2026_shop_overrides_v1",
     meals: "tokyo2026_meals_v1",
     notes: "tokyo2026_notes_v1",
+    schedules: "tokyo2026_schedules_v1",
   };
 
   let mealOverrides = loadJson(STORAGE_KEYS.meals, {});
   let dayNotes = loadJson(STORAGE_KEYS.notes, {});
+  let scheduleOverrides = loadJson(STORAGE_KEYS.schedules, {});
+  if (!scheduleOverrides || typeof scheduleOverrides !== "object" || Array.isArray(scheduleOverrides)) {
+    scheduleOverrides = {};
+  }
   let currentDayFilter = "all";
 
   function loadJson(key, fallback) {
@@ -138,37 +143,38 @@
     }
     card.appendChild(outfitBlock);
 
-    // Block 2: Schedule Timeline
+    // Block 2: Schedule Timeline (Add, Edit, Move Day, Drag-and-Drop Reorder)
     const schedBlock = el("section", "day-block");
-    schedBlock.appendChild(el("h3", "block-title", "🗓️ 當日行程時間軸"));
+    const schedHead = el("div", "sched-head");
+    schedHead.appendChild(el("h3", "block-title sched-title", "🗓️ 當日行程時間軸"));
+
+    const schedActions = el("div", "sched-head-actions");
+    const addSchedBtn = el("button", "ghost-btn sched-add-btn", "＋ 新增行程");
+    addSchedBtn.type = "button";
+    schedActions.appendChild(addSchedBtn);
+
+    if (Array.isArray(scheduleOverrides[day.day])) {
+      const resetSchedBtn = el("button", "ghost-btn", "還原預設");
+      resetSchedBtn.type = "button";
+      resetSchedBtn.addEventListener("click", () => {
+        delete scheduleOverrides[day.day];
+        saveJson(STORAGE_KEYS.schedules, scheduleOverrides);
+        rerenderDaysKeepScroll();
+        showToast("已還原當日預設行程");
+      });
+      schedActions.appendChild(resetSchedBtn);
+    }
+
+    schedHead.appendChild(schedActions);
+    schedBlock.appendChild(schedHead);
+
+    const addSchedSlot = el("div", "sched-add-slot");
+    schedBlock.appendChild(addSchedSlot);
+    addSchedBtn.addEventListener("click", () => toggleScheduleAddForm(day, addSchedSlot));
+
     const timeline = el("div", "timeline");
-    day.schedule.forEach((item) => {
-      const cls =
-        item.type === "alert"
-          ? "timeline-item is-alert"
-          : item.type === "highlight"
-          ? "timeline-item is-highlight"
-          : "timeline-item";
-      const row = el("div", cls);
-      row.appendChild(el("span", "tl-time", item.time));
-      const body = el("div", "tl-body");
-      body.appendChild(el("div", "tl-title", item.title));
-      if (item.detail) {
-        body.appendChild(el("div", "tl-detail", item.detail));
-      }
-      if (item.links && item.links.length) {
-        const linkWrap = el("div", "tl-links");
-        item.links.forEach((lnk) => {
-          const a = el("a", "action-btn is-primary tl-link-btn", lnk.label);
-          a.href = lnk.href;
-          a.target = "_blank";
-          a.rel = "noopener noreferrer";
-          linkWrap.appendChild(a);
-        });
-        body.appendChild(linkWrap);
-      }
-      row.appendChild(body);
-      timeline.appendChild(row);
+    getDaySchedule(day).forEach((item, itemIdx) => {
+      timeline.appendChild(renderTimelineItem(day, item, itemIdx, timeline));
     });
     schedBlock.appendChild(timeline);
     card.appendChild(schedBlock);
@@ -374,6 +380,399 @@
     card.appendChild(noteBlock);
 
     return card;
+  }
+
+  function cloneScheduleList(list) {
+    return (Array.isArray(list) ? list : []).map((it) => {
+      const copy = {
+        time: it.time || "",
+        title: it.title || "",
+        detail: it.detail || "",
+      };
+      if (it.type) copy.type = it.type;
+      if (Array.isArray(it.links) && it.links.length) {
+        copy.links = it.links.map((l) => Object.assign({}, l));
+      }
+      return copy;
+    });
+  }
+
+  function getDaySchedule(dayObj) {
+    return Array.isArray(scheduleOverrides[dayObj.day])
+      ? scheduleOverrides[dayObj.day]
+      : dayObj.schedule;
+  }
+
+  function ensureMutableSchedule(dayNum) {
+    if (!Array.isArray(scheduleOverrides[dayNum])) {
+      const baseDay = DATA.days.find((d) => d.day === dayNum);
+      scheduleOverrides[dayNum] = cloneScheduleList(baseDay ? baseDay.schedule : []);
+    }
+    return scheduleOverrides[dayNum];
+  }
+
+  function rerenderDaysKeepScroll() {
+    const y = window.scrollY;
+    renderDays(currentDayFilter);
+    window.scrollTo(0, y);
+  }
+
+  function buildTypeSelect(currentType) {
+    const sel = el("select", "meal-input");
+    [
+      { value: "", label: "一般行程" },
+      { value: "highlight", label: "💜 重點標記" },
+      { value: "alert", label: "🌸 注意提醒" },
+    ].forEach((opt) => {
+      const o = el("option", "", opt.label);
+      o.value = opt.value;
+      if ((currentType || "") === opt.value) o.selected = true;
+      sel.appendChild(o);
+    });
+    return sel;
+  }
+
+  function toggleScheduleAddForm(day, slot) {
+    if (slot.childElementCount > 0) {
+      slot.innerHTML = "";
+      return;
+    }
+
+    const form = el("form", "shop-add-form");
+    form.appendChild(el("p", "shop-form-title", `＋ 新增 ${day.code} 行程`));
+
+    const timeInput = el("input", "meal-input");
+    timeInput.type = "text";
+    timeInput.placeholder = "例如 15:30 或 下午（選填）";
+
+    const titleInput = el("input", "meal-input");
+    titleInput.type = "text";
+    titleInput.placeholder = "輸入行程名稱...";
+
+    const detailInput = el("textarea", "note-input");
+    detailInput.rows = 2;
+    detailInput.placeholder = "輸入交通方式、備註或地點（選填）...";
+
+    const typeSelect = buildTypeSelect("");
+
+    const linkInput = el("input", "meal-input");
+    linkInput.type = "url";
+    linkInput.placeholder = "https://...（選填）";
+
+    form.appendChild(createShopField("時間（選填）", timeInput));
+    form.appendChild(createShopField("行程標題（必填）", titleInput));
+    form.appendChild(createShopField("詳細備註（選填）", detailInput));
+    form.appendChild(createShopField("樣式標記", typeSelect));
+    form.appendChild(createShopField("相關連結（選填）", linkInput));
+
+    const actions = el("div", "meal-editor-actions");
+    const submitBtn = el("button", "action-btn is-primary", "加入行程");
+    submitBtn.type = "submit";
+    const cancelBtn = el("button", "action-btn", "取消");
+    cancelBtn.type = "button";
+    cancelBtn.addEventListener("click", () => {
+      slot.innerHTML = "";
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = titleInput.value.trim();
+      if (!title) {
+        showToast("請輸入行程標題");
+        titleInput.focus();
+        return;
+      }
+      const rawLink = linkInput.value.trim();
+      const safeLink = sanitizeUrl(rawLink);
+      if (rawLink && !safeLink) {
+        showToast("連結格式不正確，請輸入 http(s):// 開頭網址");
+        linkInput.focus();
+        return;
+      }
+
+      const newItem = {
+        time: timeInput.value.trim() || "彈性",
+        title,
+        detail: detailInput.value.trim(),
+      };
+      if (typeSelect.value) newItem.type = typeSelect.value;
+      if (safeLink) {
+        newItem.links = [{ label: "🔗 相關連結", href: safeLink }];
+      }
+
+      ensureMutableSchedule(day.day).push(newItem);
+      saveJson(STORAGE_KEYS.schedules, scheduleOverrides);
+      rerenderDaysKeepScroll();
+      showToast("已新增行程！");
+    });
+
+    actions.appendChild(submitBtn);
+    actions.appendChild(cancelBtn);
+    form.appendChild(actions);
+    slot.appendChild(form);
+    titleInput.focus();
+  }
+
+  function attachDragReorder(dragHandle, row, timeline, dayNum) {
+    dragHandle.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+
+      const origIdx = Array.from(timeline.children).indexOf(row);
+      if (origIdx === -1) return;
+      let currentIdx = origIdx;
+      let startY = e.clientY;
+      const pointerId = e.pointerId;
+
+      try {
+        dragHandle.setPointerCapture(pointerId);
+      } catch {
+        // Ignore if capture is unsupported
+      }
+
+      row.classList.add("is-dragging");
+      timeline.classList.add("is-reordering");
+
+      function onMove(ev) {
+        if (ev.pointerId !== pointerId) return;
+        if (ev.cancelable) ev.preventDefault();
+
+        const dy = ev.clientY - startY;
+        row.style.transform = `translate3d(0, ${dy}px, 0) scale(1.015)`;
+
+        const dragRect = row.getBoundingClientRect();
+        const centerY = dragRect.top + dragRect.height / 2;
+
+        const prev = row.previousElementSibling;
+        if (prev) {
+          const prevRect = prev.getBoundingClientRect();
+          if (centerY < prevRect.top + prevRect.height / 2) {
+            const beforeTop = row.getBoundingClientRect().top;
+            timeline.insertBefore(row, prev);
+            const afterTop = row.getBoundingClientRect().top;
+            startY += afterTop - beforeTop;
+            currentIdx -= 1;
+            row.style.transform = `translate3d(0, ${ev.clientY - startY}px, 0) scale(1.015)`;
+          }
+        }
+
+        const next = row.nextElementSibling;
+        if (next) {
+          const nextRect = next.getBoundingClientRect();
+          if (centerY > nextRect.top + nextRect.height / 2) {
+            const beforeTop = row.getBoundingClientRect().top;
+            timeline.insertBefore(next, row);
+            const afterTop = row.getBoundingClientRect().top;
+            startY += afterTop - beforeTop;
+            currentIdx += 1;
+            row.style.transform = `translate3d(0, ${ev.clientY - startY}px, 0) scale(1.015)`;
+          }
+        }
+
+        if (ev.clientY < 60) {
+          window.scrollBy(0, -10);
+        } else if (ev.clientY > window.innerHeight - 60) {
+          window.scrollBy(0, 10);
+        }
+      }
+
+      function onEnd(ev) {
+        if (ev.pointerId !== pointerId) return;
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onEnd);
+        window.removeEventListener("pointercancel", onEnd);
+
+        try {
+          if (dragHandle.hasPointerCapture(pointerId)) {
+            dragHandle.releasePointerCapture(pointerId);
+          }
+        } catch {
+          // Ignore release errors
+        }
+
+        row.style.transform = "";
+        row.classList.remove("is-dragging");
+        timeline.classList.remove("is-reordering");
+
+        if (currentIdx !== origIdx) {
+          const list = ensureMutableSchedule(dayNum);
+          const [moved] = list.splice(origIdx, 1);
+          if (moved) {
+            list.splice(currentIdx, 0, moved);
+            saveJson(STORAGE_KEYS.schedules, scheduleOverrides);
+            rerenderDaysKeepScroll();
+            showToast("已調換行程順序！");
+          }
+        }
+      }
+
+      window.addEventListener("pointermove", onMove, { passive: false });
+      window.addEventListener("pointerup", onEnd);
+      window.addEventListener("pointercancel", onEnd);
+    });
+  }
+
+  function renderTimelineItem(day, item, itemIdx, timeline) {
+    const cls =
+      item.type === "alert"
+        ? "timeline-item is-alert"
+        : item.type === "highlight"
+        ? "timeline-item is-highlight"
+        : "timeline-item";
+    const row = el("div", cls);
+
+    const tlRow = el("div", "tl-row");
+    tlRow.appendChild(el("span", "tl-time", item.time || "彈性"));
+
+    const body = el("div", "tl-body");
+    body.appendChild(el("div", "tl-title", item.title));
+    if (item.detail) {
+      body.appendChild(el("div", "tl-detail", item.detail));
+    }
+    if (item.links && item.links.length) {
+      const linkWrap = el("div", "tl-links");
+      item.links.forEach((lnk) => {
+        const safeHref = sanitizeUrl(lnk.href);
+        if (!safeHref) return;
+        const a = el("a", "action-btn is-primary tl-link-btn", lnk.label);
+        a.href = safeHref;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        linkWrap.appendChild(a);
+      });
+      if (linkWrap.childElementCount > 0) {
+        body.appendChild(linkWrap);
+      }
+    }
+    tlRow.appendChild(body);
+
+    const tlActions = el("div", "tl-actions");
+    const editBtn = el("button", "tl-icon-btn tl-edit-btn", "✏️");
+    editBtn.type = "button";
+    editBtn.setAttribute("aria-label", "編輯行程");
+    editBtn.title = "編輯或移動行程";
+
+    const dragHandle = el("button", "tl-icon-btn tl-drag-handle", "☰");
+    dragHandle.type = "button";
+    dragHandle.setAttribute("aria-label", "按住上下拖拉調整順序");
+    dragHandle.title = "按住上下拖拉調整順序";
+
+    tlActions.appendChild(editBtn);
+    tlActions.appendChild(dragHandle);
+    tlRow.appendChild(tlActions);
+    row.appendChild(tlRow);
+
+    attachDragReorder(dragHandle, row, timeline, day.day);
+
+    let editorEl = null;
+    function closeEditor() {
+      if (editorEl) {
+        editorEl.remove();
+        editorEl = null;
+      }
+    }
+
+    editBtn.addEventListener("click", () => {
+      if (editorEl) {
+        closeEditor();
+        return;
+      }
+
+      editorEl = el("div", "meal-editor shop-editor");
+
+      const timeInput = el("input", "meal-input");
+      timeInput.type = "text";
+      timeInput.value = item.time || "";
+      timeInput.placeholder = "例如 15:30 或 彈性";
+
+      const titleInput = el("input", "meal-input");
+      titleInput.type = "text";
+      titleInput.value = item.title || "";
+      titleInput.placeholder = "輸入行程標題...";
+
+      const detailInput = el("textarea", "note-input");
+      detailInput.rows = 2;
+      detailInput.value = item.detail || "";
+      detailInput.placeholder = "輸入詳細備註（選填）...";
+
+      const typeSelect = buildTypeSelect(item.type || "");
+
+      const daySelect = el("select", "meal-input");
+      DATA.days.forEach((d) => {
+        const opt = el("option", "", `${d.code} ${d.date}`);
+        opt.value = String(d.day);
+        if (d.day === day.day) opt.selected = true;
+        daySelect.appendChild(opt);
+      });
+
+      editorEl.appendChild(createShopField("時間", timeInput));
+      editorEl.appendChild(createShopField("行程標題", titleInput));
+      editorEl.appendChild(createShopField("詳細備註", detailInput));
+      editorEl.appendChild(createShopField("樣式標記", typeSelect));
+      editorEl.appendChild(createShopField("所屬天數（可調換到其他天）", daySelect));
+
+      const actions = el("div", "meal-editor-actions");
+      const saveBtn = el("button", "action-btn is-primary", "儲存");
+      saveBtn.type = "button";
+      const cancelBtn = el("button", "action-btn", "取消");
+      cancelBtn.type = "button";
+      const deleteBtn = el("button", "ghost-btn is-danger", "🗑️ 刪除");
+      deleteBtn.type = "button";
+
+      saveBtn.addEventListener("click", () => {
+        const nextTitle = titleInput.value.trim();
+        if (!nextTitle) {
+          showToast("請輸入行程標題");
+          titleInput.focus();
+          return;
+        }
+
+        const updated = {
+          time: timeInput.value.trim() || "彈性",
+          title: nextTitle,
+          detail: detailInput.value.trim(),
+        };
+        if (typeSelect.value) updated.type = typeSelect.value;
+        if (Array.isArray(item.links) && item.links.length) {
+          updated.links = item.links.map((l) => Object.assign({}, l));
+        }
+
+        const targetDay = Number(daySelect.value) || day.day;
+        const srcList = ensureMutableSchedule(day.day);
+
+        if (targetDay !== day.day) {
+          srcList.splice(itemIdx, 1);
+          ensureMutableSchedule(targetDay).push(updated);
+          saveJson(STORAGE_KEYS.schedules, scheduleOverrides);
+          rerenderDaysKeepScroll();
+          showToast(`已移動行程至 D${targetDay}！`);
+        } else {
+          srcList[itemIdx] = updated;
+          saveJson(STORAGE_KEYS.schedules, scheduleOverrides);
+          rerenderDaysKeepScroll();
+          showToast("已儲存行程變更！");
+        }
+      });
+
+      cancelBtn.addEventListener("click", closeEditor);
+
+      deleteBtn.addEventListener("click", () => {
+        const list = ensureMutableSchedule(day.day);
+        list.splice(itemIdx, 1);
+        saveJson(STORAGE_KEYS.schedules, scheduleOverrides);
+        rerenderDaysKeepScroll();
+        showToast("已刪除行程");
+      });
+
+      actions.appendChild(saveBtn);
+      actions.appendChild(cancelBtn);
+      actions.appendChild(deleteBtn);
+      editorEl.appendChild(actions);
+      row.appendChild(editorEl);
+      titleInput.focus();
+    });
+
+    return row;
   }
 
   function renderDays(selectedDay) {
