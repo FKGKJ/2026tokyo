@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026/12 東京＆橫濱 7 天 6 夜旅遊手帳</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <div class="app-shell">
+    <header class="hero-card">
+      <div class="hero-badges">
+        <span class="badge badge-purple">2026/12/15 (二) – 12/21 (一)</span>
+        <span class="badge badge-blue">7 天 6 夜</span>
+        <span class="badge badge-soft">東京 × 橫濱</span>
+      </div>
+      <h1 class="hero-title">東京＆橫濱冬日追星之旅</h1>
+      <p class="hero-subtitle">
+        Saucy Dog 有明 Arena ＋ 閃 (Shiny Colors) 代代木 2 Days ＋ 橫濱波加曼聖誕樹
+      </p>
+      <div class="hero-meta">
+        <span>🏨 SLEEP INN GOTANDA（五反田）</span>
+        <span>✈️ 桃園 ⇄ 成田機場</span>
+        <span>🚄 12/15 08:32 台中高鐵</span>
+      </div>
+    </header>
+
+    <nav class="main-tabs" role="tablist" aria-label="主要功能分頁">
+      <button type="button" class="tab-btn is-active" data-tab="itinerary" role="tab" aria-selected="true">
+        🗓️ 每日行程
+      </button>
+      <button type="button" class="tab-btn" data-tab="merch" role="tab" aria-selected="false">
+        🛍️ 物販預算
+      </button>
+      <button type="button" class="tab-btn" data-tab="packing" role="tab" aria-selected="false">
+        🧳 打包清單
+      </button>
+      <button type="button" class="tab-btn" data-tab="info" role="tab" aria-selected="false">
+        📌 速查資訊
+      </button>
+    </nav>
+
+    <main class="main-content">
+      <!-- 1. 每日行程 -->
+      <section id="panel-itinerary" class="tab-panel is-active" role="tabpanel">
+        <div class="day-bar-wrap">
+          <div class="day-bar-head">
+            <span class="day-bar-label">選擇天數檢視</span>
+            <span id="day-view-hint" class="day-bar-hint">目前顯示：全部 7 天</span>
+          </div>
+          <div id="day-selector" class="day-selector" role="group" aria-label="天數篩選">
+            <button type="button" class="day-btn is-active" data-day="all">全部</button>
+            <button type="button" class="day-btn" data-day="1">D1</button>
+            <button type="button" class="day-btn" data-day="2">D2</button>
+            <button type="button" class="day-btn" data-day="3">D3</button>
+            <button type="button" class="day-btn" data-day="4">D4</button>
+            <button type="button" class="day-btn" data-day="5">D5</button>
+            <button type="button" class="day-btn" data-day="6">D6</button>
+            <button type="button" class="day-btn" data-day="7">D7</button>
+          </div>
+        </div>
+
+        <div id="days-container" class="days-container"></div>
+      </section>
+
+      <!-- 2. Saucy Dog 物販預算 -->
+      <section id="panel-merch" class="tab-panel" role="tabpanel" hidden>
+        <div class="glass-card merch-summary-card">
+          <div class="section-head-row">
+            <div>
+              <h2 class="section-heading">🎸 Saucy Dog 先行物販＆預算試算</h2>
+              <p class="section-desc">12/16 (三) 14:00 開賣（預計 13:30 排隊）｜順序：先排一般周邊 ➔ 後排扭蛋</p>
+            </div>
+            <button type="button" id="reset-merch-btn" class="ghost-btn">重設勾選</button>
+          </div>
+
+          <div class="budget-stats">
+            <div class="stat-box">
+              <span class="stat-label">預計購買總額</span>
+              <strong id="merch-planned-total" class="stat-value">¥0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">已入手金額</span>
+              <strong id="merch-bought-total" class="stat-value stat-accent">¥0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">已購品項</span>
+              <strong id="merch-bought-count" class="stat-value">0 / 0</strong>
+            </div>
+          </div>
+          <p class="inline-tip">
+            💡 <strong>現場提醒：</strong>扭蛋機只收 <strong>¥500 硬幣</strong>，記得在 12/15 晚上或 12/16 早上多留幾枚；一般物販刷卡／電子支付／現金不可混刷，若電波不穩改只收現金。
+          </p>
+        </div>
+
+        <div id="merch-list-container" class="merch-list-container"></div>
+      </section>
+
+      <!-- 3. 打包清單 -->
+      <section id="panel-packing" class="tab-panel" role="tabpanel" hidden>
+        <div class="glass-card packing-summary-card">
+          <div class="section-head-row">
+            <div>
+              <h2 class="section-heading">🧳 行李打包總盤點清單</h2>
+              <p class="section-desc">勾選進度會自動儲存在瀏覽器中，手機看也不怕漏帶！</p>
+            </div>
+            <button type="button" id="reset-packing-btn" class="ghost-btn">重設打勾</button>
+          </div>
+
+          <div class="progress-wrap">
+            <div class="progress-meta">
+              <span>打包進度</span>
+              <strong id="packing-progress-text">0 / 0 (0%)</strong>
+            </div>
+            <div class="progress-track">
+              <div id="packing-progress-fill" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="packing-container" class="packing-container"></div>
+      </section>
+
+      <!-- 4. 速查資訊 -->
+      <section id="panel-info" class="tab-panel" role="tabpanel" hidden>
+        <div id="info-container" class="info-container"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>2026/12 東京＆橫濱旅遊手帳・祝三場演唱會順利嗨翻、波加曼拍爆 💜🐧</p>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
